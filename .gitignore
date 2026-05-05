@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+
+# Local user data and secrets
+pet_settings.json
+pet_memos.txt
+files/
+memo_images/
+memo_files/
+
+# Local backups created before code edits
+backup/

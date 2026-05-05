@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>俄罗斯方块</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --text: #e8ecf1;
+      --muted: #8b9cb3;
+      --accent: #3d9eff;
+      --grid-line: rgba(255, 255, 255, 0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% 0%, #1a2744 0%, var(--bg) 55%);
+      color: var(--text);
+      padding: 1rem;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      margin-bottom: 1rem;
+      color: var(--accent);
+    }
+    .wrap {
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .board-wrap {
+      padding: 12px;
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: filter 0.35s ease, opacity 0.35s ease;
+    }
+    .board-wrap.is-paused {
+      filter: saturate(0.65) brightness(0.88);
+      opacity: 0.92;
+    }
+    .side-panels {
+      transition: opacity 0.35s ease, filter 0.35s ease;
+    }
+    .side-panels.is-paused {
+      opacity: 0.55;
+      filter: saturate(0.7);
+    }
+    #game {
+      display: block;
+      border-radius: 4px;
+      image-rendering: pixelated;
+    }
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 140px;
+    }
+    .panel {
+      background: var(--panel);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .panel h2 {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .stat {
+      font-size: 1.35rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    #next {
+      display: block;
+      margin: 0 auto;
+      border-radius: 4px;
+    }
+    .help {
+      font-size: 0.8rem;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+    .help kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-family: inherit;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 18, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      transition: background 0.3s ease, backdrop-filter 0.3s ease;
+    }
+    .overlay.overlay--pause {
+      background: rgba(8, 12, 18, 0.45);
+      backdrop-filter: blur(12px) saturate(0.92);
+      -webkit-backdrop-filter: blur(12px) saturate(0.92);
+    }
+    .overlay.overlay--pause .overlay-box {
+      animation: pause-pop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) forwards;
+      border: 1px solid rgba(61, 158, 255, 0.35);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45), 0 0 40px rgba(61, 158, 255, 0.12);
+    }
+    @keyframes pause-pop {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .overlay.show { display: flex; }
+    .overlay-box {
+      text-align: center;
+      padding: 2rem;
+      background: var(--panel);
+      border-radius: 16px;
+      max-width: 320px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+    }
+    .overlay-box h3 { margin-bottom: 0.75rem; font-size: 1.25rem; }
+    .overlay-box p { color: var(--muted); margin-bottom: 1.25rem; font-size: 0.95rem; }
+    button {
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(180deg, #4aa8ff 0%, var(--accent) 100%);
+      color: #fff;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      font-family: inherit;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <h1>俄罗斯方块</h1>
+  <div class="wrap">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="game" width="300" height="600" aria-label="游戏区域"></canvas>
+    </div>
+    <div class="side side-panels" id="sidePanels">
+      <div class="panel">
+        <h2>分数</h2>
+        <div class="stat" id="score">0</div>
+      </div>
+      <div class="panel">
+        <h2>等级</h2>
+        <div class="stat" id="level">1</div>
+      </div>
+      <div class="panel">
+        <h2>消除行数</h2>
+        <div class="stat" id="lines">0</div>
+      </div>
+      <div class="panel">
+        <h2>下一个</h2>
+        <canvas id="next" width="120" height="120"></canvas>
+      </div>
+      <div class="panel help">
+        <h2>操作</h2>
+        <p><kbd>←</kbd> <kbd>→</kbd> 移动 · <kbd>↑</kbd> 旋转</p>
+        <p><kbd>↓</kbd> 软降 · <kbd>空格</kbd> 硬降</p>
+        <p><kbd>P</kbd> / <kbd>Esc</kbd> 暂停 · <kbd>R</kbd> 重新开始</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="overlay-box">
+      <h3 id="overlay-title">暂停</h3>
+      <p id="overlay-msg">按 P 继续</p>
+      <button type="button" id="overlay-btn">继续游戏</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const COLS = 10;
+      const ROWS = 20;
+      const HIDDEN_ROWS = 2;
+      const TOTAL_ROWS = ROWS + HIDDEN_ROWS;
+      const CELL = 30;
+
+      const COLORS = {
+        I: "#00e5e5",
+        O: "#f0d000",
+        T: "#a000f0",
+        S: "#00e000",
+        Z: "#e00000",
+        J: "#0060e0",
+        L: "#f08000",
+      };
+
+      const SHAPES = {
+        I: [
+          [[0, 1], [1, 1], [2, 1], [3, 1]],
+          [[2, 0], [2, 1], [2, 2], [2, 3]],
+          [[0, 2], [1, 2], [2, 2], [3, 2]],
+          [[1, 0], [1, 1], [1, 2], [1, 3]],
+        ],
+        O: [
+          [[0, 0], [1, 0], [0, 1], [1, 1]],
+          [[0, 0], [1, 0], [0, 1], [1, 1]],
+          [[0, 0], [1, 0], [0, 1], [1, 1]],
+          [[0, 0], [1, 0], [0, 1], [1, 1]],
+        ],
+        T: [
+          [[1, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [1, 1], [2, 1], [1, 2]],
+          [[0, 1], [1, 1], [2, 1], [1, 2]],
+          [[1, 0], [0, 1], [1, 1], [1, 2]],
+        ],
+        S: [
+          [[1, 0], [2, 0], [0, 1], [1, 1]],
+          [[1, 0], [1, 1], [2, 1], [2, 2]],
+          [[1, 2], [2, 2], [0, 1], [1, 1]],
+          [[0, 0], [0, 1], [1, 1], [1, 2]],
+        ],
+        Z: [
+          [[0, 0], [1, 0], [1, 1], [2, 1]],
+          [[2, 0], [1, 1], [2, 1], [1, 2]],
+          [[0, 1], [1, 1], [1, 2], [2, 2]],
+          [[1, 0], [0, 1], [1, 1], [0, 2]],
+        ],
+        J: [
+          [[0, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [2, 0], [1, 1], [1, 2]],
+          [[0, 1], [1, 1], [2, 1], [2, 2]],
+          [[1, 0], [1, 1], [0, 2], [1, 2]],
+        ],
+        L: [
+          [[2, 0], [0, 1], [1, 1], [2, 1]],
+          [[1, 0], [1, 1], [1, 2], [2, 2]],
+          [[0, 1], [1, 1], [2, 1], [0, 2]],
+          [[0, 0], [1, 0], [1, 1], [1, 2]],
+        ],
+      };
+
+      const TYPES = Object.keys(SHAPES);
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const nextCanvas = document.getElementById("next");
+      const nextCtx = nextCanvas.getContext("2d");
+      const elScore = document.getElementById("score");
+      const elLevel = document.getElementById("level");
+      const elLines = document.getElementById("lines");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlay-title");
+      const overlayMsg = document.getElementById("overlay-msg");
+      const overlayBtn = document.getElementById("overlay-btn");
+      const boardWrap = document.getElementById("boardWrap");
+      const sidePanels = document.getElementById("sidePanels");
+
+      const LINE_CLEAR_MS = 420;
+      let board = [];
+      let bag = [];
+      let current = null;
+      let nextType = null;
+      let score = 0;
+      let linesCleared = 0;
+      let level = 1;
+      let paused = false;
+      let gameOver = false;
+      let dropAccumulator = 0;
+      let lastTs = 0;
+      let rafId = 0;
+      /** @type {{ rows: number[], elapsed: number, count: number } | null} */
+      let lineClearAnim = null;
+      /** @type {{ x: number, y: number, vx: number, vy: number, life: number, color: string }[]} */
+      let particles = [];
+      let shakeEnd = 0;
+      let shakeMag = 0;
+
+      function emptyBoard() {
+        board = [];
+        for (let r = 0; r < TOTAL_ROWS; r++) {
+          board.push(Array(COLS).fill(null));
+        }
+      }
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function pullFromBag() {
+        if (bag.length === 0) bag = shuffle([...TYPES]);
+        return bag.pop();
+      }
+
+      function newPiece(type) {
+        return {
+          type,
+          rot: 0,
+          x: 3,
+          y: 0,
+        };
+      }
+
+      function cellsFor(piece) {
+        return SHAPES[piece.type][piece.rot].map(([dx, dy]) => ({
+          x: piece.x + dx,
+          y: piece.y + dy,
+        }));
+      }
+
+      function valid(piece, ox, oy, rot) {
+        const r = rot !== undefined ? rot : piece.rot;
+        const blocks = SHAPES[piece.type][r].map(([dx, dy]) => ({
+          x: piece.x + ox + dx,
+          y: piece.y + oy + dy,
+        }));
+        for (const c of blocks) {
+          if (c.x < 0 || c.x >= COLS || c.y >= TOTAL_ROWS) return false;
+          if (c.y >= 0 && board[c.y][c.x]) return false;
+        }
+        return true;
+      }
+
+      function tryRotate() {
+        if (!current || gameOver || paused) return;
+        const nextR = (current.rot + 1) % 4;
+        const kicks = [0, -1, 1, -2, 2];
+        for (const k of kicks) {
+          if (valid(current, k, 0, nextR)) {
+            current.x += k;
+            current.rot = nextR;
+            return;
+          }
+        }
+      }
+
+      function findFullRows() {
+        const full = [];
+        for (let r = 0; r < TOTAL_ROWS; r++) {
+          if (board[r].every((cell) => cell)) full.push(r);
+        }
+        return full;
+      }
+
+      function addShake(ms, magnitude) {
+        const now = performance.now();
+        shakeEnd = Math.max(shakeEnd, now + ms);
+        shakeMag = Math.max(shakeMag, magnitude);
+      }
+
+      function spawnLineBurst(rows) {
+        const offsetY = HIDDEN_ROWS;
+        for (const r of rows) {
+          const br = r - offsetY;
+          if (br < 0) continue;
+          const cy = br * CELL + CELL / 2;
+          const n = rows.length >= 4 ? 22 : rows.length >= 2 ? 16 : 12;
+          for (let i = 0; i < n; i++) {
+            particles.push({
+              x: Math.random() * canvas.width,
+              y: cy + (Math.random() - 0.5) * CELL,
+              vx: (Math.random() - 0.5) * 10,
+              vy: (Math.random() - 0.5) * 7 - 4,
+              life: 0.85 + Math.random() * 0.35,
+              color: `hsl(${38 + Math.random() * 55}, 100%, ${58 + Math.random() * 22}%)`,
+            });
+          }
+        }
+      }
+
+      function applyLineScore(cleared) {
+        if (cleared <= 0) return;
+        const points = [0, 100, 300, 500, 800];
+        score += (points[cleared] || 800) * level;
+        linesCleared += cleared;
+        level = Math.floor(linesCleared / 10) + 1;
+        elScore.textContent = score;
+        elLevel.textContent = level;
+        elLines.textContent = linesCleared;
+        if (cleared >= 4) addShake(380, 11);
+        else if (cleared >= 2) addShake(240, 6);
+        else addShake(140, 3);
+      }
+
+      function finishLineClear() {
+        if (!lineClearAnim) return;
+        const snapshot = [...lineClearAnim.rows].sort((a, b) => b - a);
+        spawnLineBurst(snapshot);
+        const remove = new Set(snapshot);
+        const cleared = snapshot.length;
+        board = board.filter((_, idx) => !remove.has(idx));
+        while (board.length < TOTAL_ROWS) {
+          board.unshift(Array(COLS).fill(null));
+        }
+        applyLineScore(cleared);
+        lineClearAnim = null;
+        spawn();
+      }
+
+      function lockPiece() {
+        for (const c of cellsFor(current)) {
+          if (c.y >= 0) board[c.y][c.x] = current.type;
+        }
+        const full = findFullRows();
+        if (full.length === 0) {
+          spawn();
+          return;
+        }
+        lineClearAnim = { rows: full, elapsed: 0, count: full.length };
+        current = null;
+      }
+
+      function spawn() {
+        const type = nextType !== null ? nextType : pullFromBag();
+        nextType = pullFromBag();
+        current = newPiece(type);
+        if (!valid(current, 0, 0, current.rot)) {
+          gameOver = true;
+          showOverlay("游戏结束", "方块堆到顶了。点击按钮或按 R 重新开始", true);
+          return;
+        }
+        drawNext();
+      }
+
+      function dropStep() {
+        if (!current || gameOver || paused) return;
+        if (valid(current, 0, 1, current.rot)) {
+          current.y += 1;
+        } else {
+          lockPiece();
+        }
+      }
+
+      function hardDrop() {
+        if (!current || gameOver || paused) return;
+        let n = 0;
+        while (valid(current, 0, 1, current.rot)) {
+          current.y += 1;
+          n++;
+        }
+        score += n * 2;
+        elScore.textContent = score;
+        lockPiece();
+      }
+
+      function drawBlock(x, y, color, alpha) {
+        const pad = 1;
+        const px = x * CELL + pad;
+        const py = y * CELL + pad;
+        const sz = CELL - pad * 2;
+        ctx.globalAlpha = alpha !== undefined ? alpha : 1;
+        const g = ctx.createLinearGradient(px, py, px + sz, py + sz);
+        g.addColorStop(0, color);
+        g.addColorStop(1, color);
+        ctx.fillStyle = g;
+        ctx.fillRect(px, py, sz, sz);
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        ctx.fillRect(px, py, sz, sz * 0.38);
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + 0.5, py + 0.5, sz - 1, sz - 1);
+        ctx.globalAlpha = 1;
+      }
+
+      function drawLineClearFlash() {
+        if (!lineClearAnim) return;
+        const t = lineClearAnim.elapsed / LINE_CLEAR_MS;
+        const pulse = t < 0.42 ? t / 0.42 : Math.max(0, 1 - (t - 0.42) / 0.58);
+        const offsetY = HIDDEN_ROWS;
+        for (const r of lineClearAnim.rows) {
+          const br = r - offsetY;
+          if (br < 0) continue;
+          const y = br * CELL;
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.12 + pulse * 0.5})`;
+          ctx.fillRect(0, y, COLS * CELL, CELL);
+          ctx.strokeStyle = `rgba(255, 220, 120, ${pulse * 0.95})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y + 2);
+          ctx.lineTo(COLS * CELL, y + 2);
+          ctx.moveTo(0, y + CELL - 2);
+          ctx.lineTo(COLS * CELL, y + CELL - 2);
+          ctx.stroke();
+        }
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 2.2 + p.life * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawPausedBanner() {
+        if (!paused || gameOver) return;
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 14, 20, 0.45)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = "bold 28px Segoe UI, PingFang SC, Microsoft YaHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(232, 236, 241, 0.92)";
+        ctx.shadowColor = "rgba(61, 158, 255, 0.55)";
+        ctx.shadowBlur = 18;
+        ctx.fillText("暂停中", canvas.width / 2, canvas.height / 2 - 8);
+        ctx.font = "13px Segoe UI, PingFang SC, Microsoft YaHei, sans-serif";
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(139, 156, 179, 0.95)";
+        ctx.fillText("按 P / Esc 继续", canvas.width / 2, canvas.height / 2 + 22);
+        ctx.restore();
+      }
+
+      function ghostY() {
+        if (!current) return 0;
+        let gy = current.y;
+        while (valid({ ...current, y: gy + 1 }, 0, 0, current.rot)) gy++;
+        return gy;
+      }
+
+      function draw() {
+        const now = performance.now();
+        let sx = 0;
+        let sy = 0;
+        if (now < shakeEnd && shakeMag > 0) {
+          const left = shakeEnd - now;
+          const mag = shakeMag * Math.min(1, left / 220);
+          sx = (Math.random() - 0.5) * 2 * mag;
+          sy = (Math.random() - 0.5) * 2 * mag;
+        }
+
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        ctx.fillStyle = "#0a0e14";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const offsetY = HIDDEN_ROWS;
+        for (let r = HIDDEN_ROWS; r < TOTAL_ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const br = r - offsetY;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+            ctx.strokeRect(c * CELL, br * CELL, CELL, CELL);
+            const t = board[r][c];
+            if (t) drawBlock(c, br, COLORS[t]);
+          }
+        }
+
+        drawLineClearFlash();
+
+        if (current && !gameOver) {
+          const gy = ghostY();
+          const ghostCells = SHAPES[current.type][current.rot].map(([dx, dy]) => ({
+            x: current.x + dx,
+            y: gy + dy,
+          }));
+          for (const c of ghostCells) {
+            if (c.y >= HIDDEN_ROWS) {
+              drawBlock(c.x, c.y - offsetY, COLORS[current.type], 0.22);
+            }
+          }
+          for (const c of cellsFor(current)) {
+            if (c.y >= HIDDEN_ROWS) {
+              drawBlock(c.x, c.y - offsetY, COLORS[current.type]);
+            }
+          }
+        }
+
+        drawParticles();
+        ctx.restore();
+
+        drawPausedBanner();
+      }
+
+      function drawNext() {
+        nextCtx.fillStyle = "#0a0e14";
+        nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+        if (!nextType) return;
+        const cells = SHAPES[nextType][0];
+        let minX = 4,
+          minY = 4,
+          maxX = 0,
+          maxY = 0;
+        for (const [dx, dy] of cells) {
+          minX = Math.min(minX, dx);
+          minY = Math.min(minY, dy);
+          maxX = Math.max(maxX, dx);
+          maxY = Math.max(maxY, dy);
+        }
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        const scale = 24;
+        const ox = (nextCanvas.width - bw * scale) / 2 - minX * scale;
+        const oy = (nextCanvas.height - bh * scale) / 2 - minY * scale;
+        const col = COLORS[nextType];
+        for (const [dx, dy] of cells) {
+          const px = ox + dx * scale;
+          const py = oy + dy * scale;
+          nextCtx.fillStyle = col;
+          nextCtx.fillRect(px + 1, py + 1, scale - 2, scale - 2);
+          nextCtx.strokeStyle = "rgba(255,255,255,0.3)";
+          nextCtx.strokeRect(px + 1, py + 1, scale - 2, scale - 2);
+        }
+      }
+
+      function showOverlay(title, msg, isGameOver) {
+        overlayTitle.textContent = title;
+        overlayMsg.textContent = msg;
+        overlayBtn.textContent = isGameOver ? "重新开始" : "继续游戏";
+        overlay.classList.toggle("overlay--pause", !isGameOver);
+        overlay.classList.add("show");
+        boardWrap.classList.toggle("is-paused", !isGameOver);
+        sidePanels.classList.toggle("is-paused", !isGameOver);
+      }
+
+      function hideOverlay() {
+        overlay.classList.remove("show");
+        overlay.classList.remove("overlay--pause");
+        boardWrap.classList.remove("is-paused");
+        sidePanels.classList.remove("is-paused");
+      }
+
+      function togglePause() {
+        if (gameOver) return;
+        paused = !paused;
+        if (paused) showOverlay("游戏已暂停", "按 P、Esc 或点击按钮继续", false);
+        else hideOverlay();
+      }
+
+      function resetGame() {
+        hideOverlay();
+        emptyBoard();
+        bag = [];
+        nextType = null;
+        current = null;
+        score = 0;
+        linesCleared = 0;
+        level = 1;
+        paused = false;
+        gameOver = false;
+        dropAccumulator = 0;
+        lineClearAnim = null;
+        particles = [];
+        shakeEnd = 0;
+        shakeMag = 0;
+        elScore.textContent = "0";
+        elLevel.textContent = "1";
+        elLines.textContent = "0";
+        nextType = pullFromBag();
+        spawn();
+      }
+
+      function dropIntervalMs() {
+        return Math.max(80, 800 - (level - 1) * 65);
+      }
+
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = ts - lastTs;
+        lastTs = ts;
+        if (!paused && !gameOver) {
+          if (lineClearAnim) {
+            lineClearAnim.elapsed += dt;
+            if (lineClearAnim.elapsed >= LINE_CLEAR_MS) finishLineClear();
+          } else if (current) {
+            dropAccumulator += dt;
+            const interval = dropIntervalMs();
+            while (dropAccumulator >= interval) {
+              dropAccumulator -= interval;
+              dropStep();
+            }
+          }
+        }
+        const now = performance.now();
+        if (now >= shakeEnd) shakeMag = 0;
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.22;
+          p.vx *= 0.985;
+          p.life -= dt * 0.00155;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "KeyR") {
+          e.preventDefault();
+          resetGame();
+          return;
+        }
+        if (e.code === "KeyP" || e.code === "Escape") {
+          e.preventDefault();
+          togglePause();
+          return;
+        }
+        if (gameOver || paused) return;
+        if (!current) return;
+        if (e.code === "ArrowLeft") {
+          e.preventDefault();
+          if (valid(current, -1, 0, current.rot)) current.x -= 1;
+        } else if (e.code === "ArrowRight") {
+          e.preventDefault();
+          if (valid(current, 1, 0, current.rot)) current.x += 1;
+        } else if (e.code === "ArrowDown") {
+          e.preventDefault();
+          if (valid(current, 0, 1, current.rot)) {
+            current.y += 1;
+            score += 1;
+            elScore.textContent = score;
+          }
+        } else if (e.code === "ArrowUp") {
+          e.preventDefault();
+          tryRotate();
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          hardDrop();
+        }
+      });
+
+      overlayBtn.addEventListener("click", () => {
+        if (gameOver) resetGame();
+        else {
+          paused = false;
+          hideOverlay();
+        }
+      });
+
+      emptyBoard();
+      nextType = pullFromBag();
+      spawn();
+      rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

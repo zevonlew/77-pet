@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>贪吃蛇</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --grid: #1f2937;
+      --text: #e5e7eb;
+      --snake: #22c55e;
+      --snake-head: #4ade80;
+      --snake-2: #f59e0b;
+      --snake-2-head: #fbbf24;
+      --food: #f43f5e;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.18), transparent 36%),
+        radial-gradient(circle at 84% 80%, rgba(244, 63, 94, 0.18), transparent 34%),
+        radial-gradient(circle at top, #1e293b, var(--bg) 60%);
+      background-size: 140% 140%, 140% 140%, 100% 100%;
+      animation: bgShift 13s ease-in-out infinite alternate;
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    @keyframes bgShift {
+      from {
+        background-position: 0% 0%, 100% 100%, 50% 0%;
+      }
+      to {
+        background-position: 100% 100%, 0% 0%, 50% 0%;
+      }
+    }
+
+    .app {
+      width: min(94vw, 560px);
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      position: relative;
+      z-index: 2;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .stats {
+      display: flex;
+      gap: 8px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #0b1220;
+    }
+
+    canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background:
+        linear-gradient(90deg, transparent 95%, rgba(255, 255, 255, 0.05) 95%),
+        linear-gradient(transparent 95%, rgba(255, 255, 255, 0.05) 95%),
+        var(--panel);
+      background-size: calc(100% / 20) calc(100% / 20);
+      border-radius: 12px;
+      border: 1px solid #334155;
+      display: block;
+    }
+
+    .actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      color: #0b1220;
+      background: var(--accent);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #cbd5e1;
+    }
+
+    select {
+      border: 1px solid #334155;
+      color: #e5e7eb;
+      background: #0b1220;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      font-size: 13px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #0b1220;
+    }
+
+    input[type="checkbox"] {
+      accent-color: #38bdf8;
+    }
+
+    .tip {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .dual-row {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+    .bg-fx,
+    .scan-fx,
+    .net-fx {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .bg-fx {
+      z-index: 0;
+      background-image:
+        radial-gradient(2px 2px at 14% 24%, rgba(255, 255, 255, 0.62), transparent 65%),
+        radial-gradient(1.6px 1.6px at 72% 38%, rgba(255, 255, 255, 0.44), transparent 65%),
+        radial-gradient(1.8px 1.8px at 55% 75%, rgba(255, 255, 255, 0.35), transparent 65%),
+        radial-gradient(1.4px 1.4px at 87% 14%, rgba(255, 255, 255, 0.5), transparent 65%);
+      background-size: 260px 260px, 220px 220px, 180px 180px, 300px 300px;
+      opacity: 0.5;
+      animation: starDrift 28s linear infinite;
+    }
+
+    .bg-fx::after {
+      content: "";
+      position: absolute;
+      inset: -10%;
+      background:
+        conic-gradient(from 0deg, rgba(56, 189, 248, 0.14), rgba(168, 85, 247, 0.12), rgba(244, 63, 94, 0.14), rgba(56, 189, 248, 0.14));
+      filter: blur(52px);
+      opacity: 0.48;
+      animation: hueSpin 18s linear infinite;
+    }
+
+    .scan-fx {
+      z-index: 1;
+      opacity: 0.12;
+      mix-blend-mode: soft-light;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.08) 0px,
+        rgba(255, 255, 255, 0.08) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      animation: scanMove 6s linear infinite;
+    }
+
+    .net-fx {
+      z-index: 1;
+      opacity: 0.78;
+      width: 100vw;
+      height: 100vh;
+      top: 0;
+      left: 0;
+    }
+
+    @keyframes starDrift {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(-8%, -6%, 0);
+      }
+    }
+
+    @keyframes hueSpin {
+      from {
+        transform: rotate(0deg) scale(1);
+      }
+      to {
+        transform: rotate(360deg) scale(1.08);
+      }
+    }
+
+    @keyframes scanMove {
+      from {
+        background-position: 0 0;
+      }
+      to {
+        background-position: 0 60px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-fx"></div>
+  <canvas class="net-fx" id="netFx"></canvas>
+  <div class="scan-fx"></div>
+  <main class="app">
+    <div class="top">
+      <div class="title">贪吃蛇</div>
+      <div class="stats">
+        <span class="badge" id="p1Badge">P1 分数: <strong id="score">0</strong> | 速度: <strong id="speed">6</strong>/s | 最高: <strong id="best">0</strong></span>
+        <span class="badge" id="p2Badge" style="display:none;">P2 分数: <strong id="p2Score">0</strong> | 速度: <strong id="p2Speed">6</strong>/s | 最高: <strong id="p2Best">0</strong></span>
+        <span class="badge" id="timerBadge" style="display:none;">剩余: <strong id="timerText">03:00</strong></span>
+      </div>
+    </div>
+
+    <canvas id="game" width="500" height="500"></canvas>
+
+    <div class="actions">
+      <button id="startBtn" type="button">开始 / 重新开始</button>
+      <button id="pauseBtn" class="secondary" type="button">暂停 / 继续</button>
+      <button id="modeTypeBtn" class="secondary" type="button">模式：单人</button>
+      <select id="modeSelect" aria-label="选择难度">
+        <option value="easy">简单 (2)</option>
+        <option value="normal" selected>中等 (4)</option>
+        <option value="hard">困难 (6)</option>
+      </select>
+      <select id="sizeSelect" aria-label="棋盘大小">
+        <option value="small">小</option>
+        <option value="medium" selected>中</option>
+        <option value="large">大</option>
+      </select>
+      <select id="timeSelect" aria-label="双人时长">
+        <option value="180" selected>3 分钟</option>
+        <option value="600">10 分钟</option>
+        <option value="1200">20 分钟</option>
+      </select>
+      <label><input id="wallToggle" type="checkbox" /> 可碰墙</label>
+      <label><input id="bodyToggle" type="checkbox" /> 可碰身体</label>
+      <select id="themeSelect" aria-label="选择主题">
+        <option value="neon">霓虹夜</option>
+        <option value="ocean">深海蓝</option>
+        <option value="sunset">落日橙</option>
+        <option value="forest">森林绿</option>
+        <option value="violet">紫罗兰</option>
+      </select>
+    </div>
+    <div class="dual-row">
+      <span>单人控制：方向键 / WASD + 双击同方向后长按冲刺（三倍速）</span>
+      <span>双人控制：P1=WASD，P2=方向键；均可双击同方向后长按冲刺（三倍速）</span>
+    </div>
+    <div class="tip">双人规则：规定时间内高分胜；撞到对方蛇身会扣 1 分，扣到 0 直接判负（蛇头会闪一下）。</div>
+  </main>
+
+  <script>
+    const SIZE = 500;
+    const MODE_SPEED = {
+      easy: 2,
+      normal: 4,
+      hard: 6
+    };
+    /** 双击同方向后长按冲刺：相对基础速度的倍数。 */
+    const TURBO_SPEED_MULT = 3;
+    const BOARD_SIZE = {
+      small: 16,
+      medium: 20,
+      large: 24
+    };
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const speedEl = document.getElementById("speed");
+    const p1Badge = document.getElementById("p1Badge");
+    const p2Badge = document.getElementById("p2Badge");
+    const p2ScoreEl = document.getElementById("p2Score");
+    const p2BestEl = document.getElementById("p2Best");
+    const p2SpeedEl = document.getElementById("p2Speed");
+    const timerBadge = document.getElementById("timerBadge");
+    const timerText = document.getElementById("timerText");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const modeTypeBtn = document.getElementById("modeTypeBtn");
+    const modeSelect = document.getElementById("modeSelect");
+    const sizeSelect = document.getElementById("sizeSelect");
+    const timeSelect = document.getElementById("timeSelect");
+    const wallToggle = document.getElementById("wallToggle");
+    const bodyToggle = document.getElementById("bodyToggle");
+    const themeSelect = document.getElementById("themeSelect");
+    const netFx = document.getElementById("netFx");
+    const netCtx = netFx.getContext("2d");
+
+    let grid = 20;
+    let cell = SIZE / grid;
+    let snake;
+    let snake2;
+    let dir;
+    let dir2;
+    let nextDir;
+    let nextDir2;
+    let food;
+    let score;
+    let score2 = 0;
+    let best = Number(localStorage.getItem("snake_best") || 0);
+    let best2 = Number(localStorage.getItem("snake_best_p2") || 0);
+    let isDualMode = false;
+    let running = false;
+    let paused = false;
+    let gameOver = false;
+    let winnerText = "";
+    let lastTime = 0;
+    let stepMs = 1000 / MODE_SPEED.normal;
+    let acc = 0;
+    let acc1 = 0;
+    let acc2 = 0;
+    let turboActive1 = false;
+    let turboActive2 = false;
+    let turboKey1 = "";
+    let turboKey2 = "";
+    let lastDirKey1 = "";
+    let lastDirKeyAt1 = 0;
+    let lastDirKey2 = "";
+    let lastDirKeyAt2 = 0;
+    const heldDirKeys1 = new Set();
+    const heldDirKeys2 = new Set();
+    const DOUBLE_TAP_MS = 260;
+    let foodPulse = 0;
+    let deathFlash = 0;
+    let bridgeFrames = 0;
+    let bridgeCell = null;
+    let headFlash1 = 0;
+    let headFlash2 = 0;
+    const particles = [];
+    let turboFxPhase = 0;
+    let allowWallWrap = false;
+    let allowBodyPass = false;
+    let currentMode = localStorage.getItem("snake_mode") || "normal";
+    if (!MODE_SPEED[currentMode]) currentMode = "normal";
+    let currentSize = localStorage.getItem("snake_size") || "medium";
+    if (!BOARD_SIZE[currentSize]) currentSize = "medium";
+    let duelSeconds = Number(localStorage.getItem("snake_duel_seconds") || "180");
+    if (![180, 600, 1200].includes(duelSeconds)) duelSeconds = 180;
+    let remainMs = duelSeconds * 1000;
+    let snakeColor = "#22c55e";
+    let snakeHeadColor = "#4ade80";
+    let snake2Color = "#f59e0b";
+    let snake2HeadColor = "#fbbf24";
+    let foodColor = "#f43f5e";
+    let foodGlowColor = "251, 113, 133";
+    let snakeGlowColor = "34, 197, 94";
+    const netMouse = { x: -9999, y: -9999, active: false };
+    let netNodes = [];
+    let netW = window.innerWidth;
+    let netH = window.innerHeight;
+    let netBlast = { active: false, x: 0, y: 0, frame: 0 };
+    const THEMES = {
+      neon: { bg: "#0f172a", panel: "#111827", grid: "#1f2937", text: "#e5e7eb", snake: "#22c55e", snakeHead: "#4ade80", food: "#f43f5e", accent: "#38bdf8", foodGlow: "251, 113, 133", snakeGlow: "34, 197, 94" },
+      ocean: { bg: "#082032", panel: "#0b2b40", grid: "#11445f", text: "#e0f2fe", snake: "#06b6d4", snakeHead: "#67e8f9", food: "#f97316", accent: "#7dd3fc", foodGlow: "249, 115, 22", snakeGlow: "6, 182, 212" },
+      sunset: { bg: "#2b1b17", panel: "#3a221d", grid: "#5a3328", text: "#ffedd5", snake: "#f59e0b", snakeHead: "#fbbf24", food: "#ef4444", accent: "#fdba74", foodGlow: "239, 68, 68", snakeGlow: "245, 158, 11" },
+      forest: { bg: "#0b1f17", panel: "#133025", grid: "#1f4d3b", text: "#dcfce7", snake: "#22c55e", snakeHead: "#86efac", food: "#f43f5e", accent: "#4ade80", foodGlow: "244, 63, 94", snakeGlow: "34, 197, 94" },
+      violet: { bg: "#1a1130", panel: "#24174a", grid: "#3c2b73", text: "#ede9fe", snake: "#8b5cf6", snakeHead: "#c4b5fd", food: "#22d3ee", accent: "#a78bfa", foodGlow: "34, 211, 238", snakeGlow: "139, 92, 246" }
+    };
+
+    function applyTheme(name) {
+      const theme = THEMES[name] || THEMES.neon;
+      document.documentElement.style.setProperty("--bg", theme.bg);
+      document.documentElement.style.setProperty("--panel", theme.panel);
+      document.documentElement.style.setProperty("--grid", theme.grid);
+      document.documentElement.style.setProperty("--text", theme.text);
+      document.documentElement.style.setProperty("--snake", theme.snake);
+      document.documentElement.style.setProperty("--snake-head", theme.snakeHead);
+      document.documentElement.style.setProperty("--food", theme.food);
+      document.documentElement.style.setProperty("--accent", theme.accent);
+      snakeColor = theme.snake;
+      snakeHeadColor = theme.snakeHead;
+      snake2Color = "#f59e0b";
+      snake2HeadColor = "#fbbf24";
+      foodColor = theme.food;
+      foodGlowColor = theme.foodGlow;
+      snakeGlowColor = theme.snakeGlow;
+      themeSelect.value = name;
+      localStorage.setItem("snake_theme", name);
+    }
+
+    function resetNetNodes() {
+      const count = Math.max(90, Math.min(180, Math.floor((netW * netH) / 14000)));
+      netNodes = Array.from({ length: count }, () => ({
+        x: Math.random() * netW,
+        y: Math.random() * netH,
+        vx: (Math.random() - 0.5) * 1.15,
+        vy: (Math.random() - 0.5) * 1.15
+      }));
+    }
+
+    function resizeNetCanvas() {
+      netW = window.innerWidth;
+      netH = window.innerHeight;
+      const dpr = window.devicePixelRatio || 1;
+      netFx.style.width = `${netW}px`;
+      netFx.style.height = `${netH}px`;
+      netFx.width = Math.floor(netW * dpr);
+      netFx.height = Math.floor(netH * dpr);
+      netCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      resetNetNodes();
+    }
+
+    function drawNetFx() {
+      netCtx.clearRect(0, 0, netW, netH);
+      const maxDist = 140;
+      const maxDistSq = maxDist * maxDist;
+
+      for (let i = 0; i < netNodes.length; i += 1) {
+        const p = netNodes[i];
+
+        // 漂浮运动
+        p.x += p.vx;
+        p.y += p.vy;
+        // 阻尼：让节点在爆散后会慢慢停下，而不是一直弹动。
+        p.vx *= 0.993;
+        p.vy *= 0.993;
+        // 自由漂移：速度过小时给一点微扰，保证初始和静置时都在轻微流动。
+        if (Math.abs(p.vx) < 0.14) p.vx += (Math.random() - 0.5) * 0.1;
+        if (Math.abs(p.vy) < 0.14) p.vy += (Math.random() - 0.5) * 0.1;
+        if (p.x < 0 || p.x > netW) p.vx *= -1;
+        if (p.y < 0 || p.y > netH) p.vy *= -1;
+        p.x = Math.max(0, Math.min(netW, p.x));
+        p.y = Math.max(0, Math.min(netH, p.y));
+
+        // 鼠标引力
+        if (netMouse.active) {
+          const dxm = netMouse.x - p.x;
+          const dym = netMouse.y - p.y;
+          const dm2 = dxm * dxm + dym * dym;
+          if (dm2 < 42000 && dm2 > 1) {
+            const force = 0.0009 * (1 - dm2 / 42000);
+            p.vx += dxm * force;
+            p.vy += dym * force;
+            // 限速，避免被连续操作后速度过高导致长期抖动。
+            const maxV = 4.6;
+            p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+            p.vy = Math.max(-maxV, Math.min(maxV, p.vy));
+          }
+        }
+
+        // 点击爆散冲击：短时间内附加外向脉冲
+        if (netBlast.active) {
+          const dxb = p.x - netBlast.x;
+          const dyb = p.y - netBlast.y;
+          const db2 = dxb * dxb + dyb * dyb;
+          const blastR = 260;
+          const blastR2 = blastR * blastR;
+          if (db2 < blastR2 && db2 > 1) {
+            const k = (1 - db2 / blastR2) * 0.11;
+            p.vx += dxb * k;
+            p.vy += dyb * k;
+            const maxV = 6.4;
+            p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
+            p.vy = Math.max(-maxV, Math.min(maxV, p.vy));
+          }
+        }
+
+        for (let j = i + 1; j < netNodes.length; j += 1) {
+          const q = netNodes[j];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < maxDistSq) {
+            const alpha = 1 - d2 / maxDistSq;
+            netCtx.strokeStyle = `rgba(125, 211, 252, ${alpha * 0.35})`;
+            netCtx.lineWidth = 1;
+            netCtx.beginPath();
+            netCtx.moveTo(p.x, p.y);
+            netCtx.lineTo(q.x, q.y);
+            netCtx.stroke();
+          }
+        }
+
+        // 粒子点
+        netCtx.fillStyle = "rgba(224, 242, 254, 0.78)";
+        netCtx.beginPath();
+        netCtx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
+        netCtx.fill();
+
+        // 鼠标附近高亮连线
+        if (netMouse.active) {
+          const dxm = p.x - netMouse.x;
+          const dym = p.y - netMouse.y;
+          const dm2 = dxm * dxm + dym * dym;
+          if (dm2 < 23000) {
+            const a = 1 - dm2 / 23000;
+            netCtx.strokeStyle = `rgba(196, 181, 253, ${a * 0.45})`;
+            netCtx.lineWidth = 1;
+            netCtx.beginPath();
+            netCtx.moveTo(p.x, p.y);
+            netCtx.lineTo(netMouse.x, netMouse.y);
+            netCtx.stroke();
+          }
+        }
+      }
+
+      if (netBlast.active) {
+        const t = netBlast.frame / 18;
+        const radius = 20 + t * 220;
+        const alpha = Math.max(0, 0.45 * (1 - t));
+        netCtx.strokeStyle = `rgba(196, 181, 253, ${alpha})`;
+        netCtx.lineWidth = 2;
+        netCtx.beginPath();
+        netCtx.arc(netBlast.x, netBlast.y, radius, 0, Math.PI * 2);
+        netCtx.stroke();
+        netBlast.frame += 1;
+        if (netBlast.frame > 18) {
+          netBlast.active = false;
+        }
+      }
+
+      requestAnimationFrame(drawNetFx);
+    }
+
+    window.addEventListener("pointermove", (event) => {
+      const x = (event.clientX / window.innerWidth) * 100;
+      const y = (event.clientY / window.innerHeight) * 100;
+      document.documentElement.style.setProperty("--mx", `${x}%`);
+      document.documentElement.style.setProperty("--my", `${y}%`);
+      netMouse.x = event.clientX;
+      netMouse.y = event.clientY;
+      netMouse.active = true;
+    });
+
+    window.addEventListener("pointerleave", () => {
+      netMouse.active = false;
+    });
+
+    window.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      netMouse.x = event.clientX;
+      netMouse.y = event.clientY;
+      netMouse.active = true;
+      netBlast = { active: true, x: event.clientX, y: event.clientY, frame: 0 };
+    });
+
+    window.addEventListener("resize", () => {
+      resizeNetCanvas();
+    });
+
+    function formatTime(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      const m = String(Math.floor(total / 60)).padStart(2, "0");
+      const s = String(total % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function syncBoardSize() {
+      grid = BOARD_SIZE[currentSize];
+      cell = SIZE / grid;
+      const bg = `linear-gradient(90deg, transparent 95%, rgba(255, 255, 255, 0.05) 95%), linear-gradient(transparent 95%, rgba(255, 255, 255, 0.05) 95%), var(--panel)`;
+      canvas.style.background = bg;
+      canvas.style.backgroundSize = `${100 / grid}% ${100 / grid}%`;
+    }
+
+    function initGame() {
+      syncBoardSize();
+      if (isDualMode) {
+        // 双人开局改为同向（向上），避免对向开局。
+        snake = [
+          { x: Math.floor(grid * 0.3), y: Math.floor(grid * 0.68) },
+          { x: Math.floor(grid * 0.3), y: Math.floor(grid * 0.68) + 1 },
+          { x: Math.floor(grid * 0.3), y: Math.floor(grid * 0.68) + 2 }
+        ];
+        snake2 = [
+          { x: Math.floor(grid * 0.7), y: Math.floor(grid * 0.68) },
+          { x: Math.floor(grid * 0.7), y: Math.floor(grid * 0.68) + 1 },
+          { x: Math.floor(grid * 0.7), y: Math.floor(grid * 0.68) + 2 }
+        ];
+        dir = { x: 0, y: -1 };
+        nextDir = { x: 0, y: -1 };
+        dir2 = { x: 0, y: -1 };
+        nextDir2 = { x: 0, y: -1 };
+      } else {
+        snake = [
+          { x: Math.floor(grid * 0.55), y: Math.floor(grid * 0.5) },
+          { x: Math.floor(grid * 0.55) - 1, y: Math.floor(grid * 0.5) },
+          { x: Math.floor(grid * 0.55) - 2, y: Math.floor(grid * 0.5) }
+        ];
+        snake2 = [
+          { x: Math.floor(grid * 0.3), y: Math.floor(grid * 0.5) },
+          { x: Math.floor(grid * 0.3) + 1, y: Math.floor(grid * 0.5) },
+          { x: Math.floor(grid * 0.3) + 2, y: Math.floor(grid * 0.5) }
+        ];
+        // 单人开局向右，避免首步撞到左侧身体。
+        dir = { x: 1, y: 0 };
+        nextDir = { x: 1, y: 0 };
+        dir2 = { x: 1, y: 0 };
+        nextDir2 = { x: 1, y: 0 };
+      }
+      score = snake.length;
+      score2 = snake2.length;
+      stepMs = 1000 / MODE_SPEED[currentMode];
+      running = true;
+      paused = false;
+      gameOver = false;
+      winnerText = "";
+      bridgeFrames = 0;
+      bridgeCell = null;
+      headFlash1 = 0;
+      headFlash2 = 0;
+      remainMs = duelSeconds * 1000;
+      turboKey1 = "";
+      turboKey2 = "";
+      heldDirKeys1.clear();
+      heldDirKeys2.clear();
+      acc = 0;
+      acc1 = 0;
+      acc2 = 0;
+      spawnFood();
+      updateHUD();
+      draw();
+    }
+
+    function updateHUD() {
+      // 分数按当前蛇长度计算：开局即为 3。
+      score = snake ? snake.length : score;
+      score2 = snake2 ? snake2.length : score2;
+      scoreEl.textContent = String(score);
+      bestEl.textContent = String(best);
+      p2ScoreEl.textContent = String(score2);
+      p2BestEl.textContent = String(best2);
+      p2Badge.style.display = isDualMode ? "inline-block" : "none";
+      timerBadge.style.display = isDualMode ? "inline-block" : "none";
+      timerText.textContent = formatTime(remainMs);
+      const shownSpeed1 = Math.round((1000 / stepMs) * (turboActive1 ? TURBO_SPEED_MULT : 1));
+      const shownSpeed2 = Math.round((1000 / stepMs) * (turboActive2 ? TURBO_SPEED_MULT : 1));
+      speedEl.textContent = String(isDualMode ? shownSpeed1 : shownSpeed1);
+      p2SpeedEl.textContent = String(shownSpeed2);
+    }
+
+    function spawnFood() {
+      while (true) {
+        const candidate = {
+          x: Math.floor(Math.random() * grid),
+          y: Math.floor(Math.random() * grid)
+        };
+        const hit1 = snake.some((s) => s.x === candidate.x && s.y === candidate.y);
+        const hit2 = isDualMode && snake2.some((s) => s.x === candidate.x && s.y === candidate.y);
+        const hit = hit1 || hit2;
+        if (!hit) {
+          food = candidate;
+          return;
+        }
+      }
+    }
+
+    function isOpposite(a, b) {
+      return a.x === -b.x && a.y === -b.y;
+    }
+
+    function setDirection(x, y, player = 1) {
+      const newDir = { x, y };
+      if (player === 1) {
+        if (!isOpposite(newDir, dir)) nextDir = newDir;
+      } else {
+        if (!isOpposite(newDir, dir2)) nextDir2 = newDir;
+      }
+    }
+
+    function handleDirectionKeyTap(key, player = 1) {
+      const now = performance.now();
+      if (player === 1) {
+        if (key === lastDirKey1 && now - lastDirKeyAt1 <= DOUBLE_TAP_MS) {
+          turboKey1 = key;
+        }
+        lastDirKey1 = key;
+        lastDirKeyAt1 = now;
+      } else {
+        if (key === lastDirKey2 && now - lastDirKeyAt2 <= DOUBLE_TAP_MS) {
+          turboKey2 = key;
+        }
+        lastDirKey2 = key;
+        lastDirKeyAt2 = now;
+      }
+    }
+
+    function spawnEatParticles(x, y) {
+      for (let i = 0; i < 16; i += 1) {
+        const angle = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+        const speed = 1.1 + Math.random() * 1.5;
+        particles.push({
+          x: x + 0.5,
+          y: y + 0.5,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 26 + Math.floor(Math.random() * 10),
+          maxLife: 34
+        });
+      }
+    }
+
+    function drawFoodPulse() {
+      foodPulse += 0.08;
+      const pulse = (Math.sin(foodPulse) + 1) * 0.5;
+      const cx = food.x * cell + cell / 2;
+      const cy = food.y * cell + cell / 2;
+      const radius = cell * (0.42 + pulse * 0.34);
+      const glow = ctx.createRadialGradient(cx, cy, 3, cx, cy, radius + 8);
+      glow.addColorStop(0, `rgba(${foodGlowColor}, 0.95)`);
+      glow.addColorStop(0.65, `rgba(${foodGlowColor}, 0.28)`);
+      glow.addColorStop(1, `rgba(${foodGlowColor}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+      ctx.fill();
+      drawCell(food.x, food.y, foodColor, Math.max(4, cell * 0.22));
+    }
+
+    function drawTrailFor(snakeList, glowRgb, boost = 1) {
+      if (!snakeList || snakeList.length < 3) return;
+      for (let i = 2; i < snakeList.length; i += 1) {
+        const s = snakeList[i];
+        const alpha = Math.max(0.08, (0.34 - i * 0.015) * boost);
+        const cx = s.x * cell + cell / 2;
+        const cy = s.y * cell + cell / 2;
+        const r = Math.max(2, cell * 0.36 - i * 0.18) * (0.96 + boost * 0.08);
+        ctx.fillStyle = `rgba(${glowRgb}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawBodyFlowFor(snakeList, rgb, phaseOffset = 0) {
+      if (!snakeList || snakeList.length < 2) return;
+      for (let i = 1; i < snakeList.length; i += 1) {
+        const seg = snakeList[i];
+        const cx = seg.x * cell + cell / 2;
+        const cy = seg.y * cell + cell / 2;
+        const wave = (Math.sin(turboFxPhase + phaseOffset + i * 0.6) + 1) * 0.5;
+        const r = cell * (0.17 + wave * 0.08);
+        ctx.fillStyle = `rgba(${rgb}, ${0.09 + wave * 0.12})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawParticles() {
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.x += p.vx * 0.06;
+        p.y += p.vy * 0.06;
+        p.vx *= 0.965;
+        p.vy *= 0.965;
+        p.life -= 1;
+
+        const px = p.x * cell;
+        const py = p.y * cell;
+        const t = Math.max(0, p.life / p.maxLife);
+        const size = 2 + t * 4;
+        ctx.fillStyle = `rgba(248, 113, 113, ${t})`;
+        ctx.fillRect(px - size / 2, py - size / 2, size, size);
+
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function loseWithText(text) {
+      running = false;
+      gameOver = true;
+      winnerText = text;
+      deathFlash = 12;
+      draw();
+    }
+
+    function resolveHead(head, direction) {
+      const result = { x: head.x + direction.x, y: head.y + direction.y };
+      if (allowWallWrap) {
+        if (result.x < 0) result.x = grid - 1;
+        if (result.x >= grid) result.x = 0;
+        if (result.y < 0) result.y = grid - 1;
+        if (result.y >= grid) result.y = 0;
+      }
+      return result;
+    }
+
+    function stepSingle() {
+      dir = nextDir;
+      const head = snake[0];
+      const newHead = resolveHead(head, dir);
+
+      const hitWall = !allowWallWrap && (
+        newHead.x < 0 || newHead.x >= grid || newHead.y < 0 || newHead.y >= grid
+      );
+      const hitSelf = snake.some((s) => s.x === newHead.x && s.y === newHead.y);
+      const isBodyCrash = hitSelf && !allowBodyPass;
+      if (hitWall || isBodyCrash) {
+        loseWithText("游戏结束");
+        return;
+      }
+
+      if (hitSelf && allowBodyPass) {
+        bridgeFrames = 14;
+        bridgeCell = { x: newHead.x, y: newHead.y };
+      }
+
+      snake.unshift(newHead);
+
+      if (newHead.x === food.x && newHead.y === food.y) {
+        if (snake.length > best) {
+          best = snake.length;
+          localStorage.setItem("snake_best", String(best));
+        }
+        // 每增长 3 格加快一点
+        if (snake.length % 3 === 0 && stepMs > 70) {
+          stepMs -= 10;
+        }
+        spawnEatParticles(food.x, food.y);
+        spawnFood();
+        updateHUD();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function stepDualBoth() {
+      dir = nextDir;
+      dir2 = nextDir2;
+      const h1 = resolveHead(snake[0], dir);
+      const h2 = resolveHead(snake2[0], dir2);
+
+      const hitWall1 = !allowWallWrap && (h1.x < 0 || h1.x >= grid || h1.y < 0 || h1.y >= grid);
+      const hitWall2 = !allowWallWrap && (h2.x < 0 || h2.x >= grid || h2.y < 0 || h2.y >= grid);
+      if (hitWall1 && hitWall2) return loseWithText("平局");
+      if (hitWall1) return loseWithText("P2 获胜");
+      if (hitWall2) return loseWithText("P1 获胜");
+
+      const hitSelf1 = snake.some((s) => s.x === h1.x && s.y === h1.y);
+      const hitSelf2 = snake2.some((s) => s.x === h2.x && s.y === h2.y);
+      if (!allowBodyPass && (hitSelf1 || hitSelf2)) {
+        if (hitSelf1 && hitSelf2) return loseWithText("平局");
+        if (hitSelf1) return loseWithText("P2 获胜");
+        return loseWithText("P1 获胜");
+      }
+
+      const hitOtherBody1 = snake2.slice(1).some((s) => s.x === h1.x && s.y === h1.y);
+      const hitOtherBody2 = snake.slice(1).some((s) => s.x === h2.x && s.y === h2.y);
+
+      snake.unshift(h1);
+      snake2.unshift(h2);
+
+      if (h1.x === food.x && h1.y === food.y) {
+        spawnEatParticles(food.x, food.y);
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+
+      if (h2.x === food.x && h2.y === food.y) {
+        spawnEatParticles(food.x, food.y);
+        spawnFood();
+      } else {
+        snake2.pop();
+      }
+
+      if (hitOtherBody1) {
+        headFlash1 = 10;
+        if (snake.length <= 1) return loseWithText("P2 获胜");
+        snake.pop();
+        snake2.push({ ...snake2[snake2.length - 1] });
+      }
+      if (hitOtherBody2) {
+        headFlash2 = 10;
+        if (snake2.length <= 1) return loseWithText("P1 获胜");
+        snake2.pop();
+        snake.push({ ...snake[snake.length - 1] });
+      }
+
+      if (snake.length > best) {
+        best = snake.length;
+        localStorage.setItem("snake_best", String(best));
+      }
+      if (snake2.length > best2) {
+        best2 = snake2.length;
+        localStorage.setItem("snake_best_p2", String(best2));
+      }
+      updateHUD();
+    }
+
+    function stepDualPlayer1Only() {
+      dir = nextDir;
+      const h1 = resolveHead(snake[0], dir);
+
+      const hitWall1 = !allowWallWrap && (h1.x < 0 || h1.x >= grid || h1.y < 0 || h1.y >= grid);
+      if (hitWall1) return loseWithText("P2 获胜");
+
+      const hitSelf1 = snake.some((s) => s.x === h1.x && s.y === h1.y);
+      if (!allowBodyPass && hitSelf1) return loseWithText("P2 获胜");
+
+      const hitOtherBody1 = snake2.slice(1).some((s) => s.x === h1.x && s.y === h1.y);
+
+      snake.unshift(h1);
+
+      if (h1.x === food.x && h1.y === food.y) {
+        spawnEatParticles(food.x, food.y);
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+
+      if (hitOtherBody1) {
+        headFlash1 = 10;
+        if (snake.length <= 1) return loseWithText("P2 获胜");
+        snake.pop();
+        snake2.push({ ...snake2[snake2.length - 1] });
+      }
+
+      if (snake.length > best) {
+        best = snake.length;
+        localStorage.setItem("snake_best", String(best));
+      }
+      updateHUD();
+    }
+
+    function stepDualPlayer2Only() {
+      dir2 = nextDir2;
+      const h2 = resolveHead(snake2[0], dir2);
+
+      const hitWall2 = !allowWallWrap && (h2.x < 0 || h2.x >= grid || h2.y < 0 || h2.y >= grid);
+      if (hitWall2) return loseWithText("P1 获胜");
+
+      const hitSelf2 = snake2.some((s) => s.x === h2.x && s.y === h2.y);
+      if (!allowBodyPass && hitSelf2) return loseWithText("P1 获胜");
+
+      const hitOtherBody2 = snake.slice(1).some((s) => s.x === h2.x && s.y === h2.y);
+
+      snake2.unshift(h2);
+
+      if (h2.x === food.x && h2.y === food.y) {
+        spawnEatParticles(food.x, food.y);
+        spawnFood();
+      } else {
+        snake2.pop();
+      }
+
+      if (hitOtherBody2) {
+        headFlash2 = 10;
+        if (snake2.length <= 1) return loseWithText("P1 获胜");
+        snake2.pop();
+        snake.push({ ...snake[snake.length - 1] });
+      }
+
+      if (snake2.length > best2) {
+        best2 = snake2.length;
+        localStorage.setItem("snake_best_p2", String(best2));
+      }
+      updateHUD();
+    }
+
+    function drawCell(x, y, color, radius = 0) {
+      const px = x * cell;
+      const py = y * cell;
+      ctx.fillStyle = color;
+      if (radius <= 0) {
+        ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+        return;
+      }
+      const w = cell - 2;
+      const h = cell - 2;
+      const r = Math.min(radius, w / 2, h / 2);
+      const ox = px + 1;
+      const oy = py + 1;
+      ctx.beginPath();
+      ctx.moveTo(ox + r, oy);
+      ctx.arcTo(ox + w, oy, ox + w, oy + h, r);
+      ctx.arcTo(ox + w, oy + h, ox, oy + h, r);
+      ctx.arcTo(ox, oy + h, ox, oy, r);
+      ctx.arcTo(ox, oy, ox + w, oy, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawOverlay(text) {
+      ctx.fillStyle = "rgba(2, 6, 23, 0.68)";
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.font = "bold 36px Segoe UI";
+      ctx.fillText(text, SIZE / 2, SIZE / 2 - 10);
+      ctx.font = "16px Segoe UI";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText("按空格或开始按钮继续", SIZE / 2, SIZE / 2 + 26);
+    }
+
+    function drawTurboHeadEffect(snakeList, active, rgb = "56,189,248") {
+      if (!active || !snakeList || snakeList.length === 0) return;
+      const head = snakeList[0];
+      const hx = head.x * cell + cell / 2;
+      const hy = head.y * cell + cell / 2;
+      const glowR = cell * (0.9 + (Math.sin(turboFxPhase) + 1) * 0.2);
+      const glow = ctx.createRadialGradient(hx, hy, 1, hx, hy, glowR);
+      glow.addColorStop(0, "rgba(255,255,255,0.95)");
+      glow.addColorStop(0.4, `rgba(${rgb},0.65)`);
+      glow.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(hx, hy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      turboFxPhase += 0.18;
+      drawTurboHeadEffect(snake, turboActive1, "56,189,248");
+      if (isDualMode) drawTurboHeadEffect(snake2, turboActive2, "251,191,36");
+      drawFoodPulse();
+      // 蛇身特效：单双人都生效；单人冲刺时主蛇增强。
+      drawTrailFor(snake, snakeGlowColor, turboActive1 ? 1.35 : 1);
+      drawBodyFlowFor(snake, snakeGlowColor, 0);
+      if (isDualMode) {
+        drawTrailFor(snake2, "245, 158, 11", turboActive2 ? 1.35 : 1);
+        drawBodyFlowFor(snake2, "245, 158, 11", 1.2);
+      }
+      for (let i = snake.length - 1; i >= 0; i -= 1) {
+        const s = snake[i];
+        const isHead = i === 0;
+        const flash = isHead && headFlash1 > 0;
+        drawCell(s.x, s.y, flash ? "#ffffff" : (isHead ? snakeHeadColor : snakeColor), Math.max(3, cell * 0.2));
+      }
+      if (isDualMode) {
+        for (let i = snake2.length - 1; i >= 0; i -= 1) {
+          const s2 = snake2[i];
+          const isHead2 = i === 0;
+          const flash2 = isHead2 && headFlash2 > 0;
+          drawCell(s2.x, s2.y, flash2 ? "#ffffff" : (isHead2 ? snake2HeadColor : snake2Color), Math.max(3, cell * 0.2));
+        }
+      }
+      drawParticles();
+      if (headFlash1 > 0) headFlash1 -= 1;
+      if (headFlash2 > 0) headFlash2 -= 1;
+      if (bridgeFrames > 0 && bridgeCell) {
+        const bx = bridgeCell.x * cell + cell / 2;
+        const by = bridgeCell.y * cell + cell / 2;
+        ctx.strokeStyle = "rgba(255,255,255,0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx, by - 2, cell * 0.42, Math.PI, 0);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.2)";
+        ctx.fillRect(bx - cell * 0.42, by - 2, cell * 0.84, 3);
+        bridgeFrames -= 1;
+      }
+      if (deathFlash > 0) {
+        const a = deathFlash / 12;
+        ctx.fillStyle = `rgba(248, 113, 113, ${a * 0.35})`;
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        deathFlash -= 1;
+      }
+      if (paused && running) drawOverlay("已暂停");
+      if (gameOver) drawOverlay(winnerText || "游戏结束");
+    }
+
+    function handleSpaceAction() {
+      // 未开始或失败时：开始/重开
+      if (!running) {
+        initGame();
+        return;
+      }
+      // 进行中：暂停/继续
+      paused = !paused;
+    }
+
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const delta = ts - lastTime;
+      lastTime = ts;
+      turboActive1 = turboKey1 !== "" && heldDirKeys1.has(turboKey1);
+      turboActive2 = isDualMode && turboKey2 !== "" && heldDirKeys2.has(turboKey2);
+
+      if (running && !paused) {
+        if (isDualMode) {
+          remainMs -= delta;
+          if (remainMs <= 0) {
+            remainMs = 0;
+            if (score > score2) loseWithText("时间到，P1 获胜");
+            else if (score2 > score) loseWithText("时间到，P2 获胜");
+            else loseWithText("时间到，平局");
+          }
+        }
+        if (running) {
+          if (isDualMode) {
+            const stepMs1 = turboActive1 ? stepMs / TURBO_SPEED_MULT : stepMs;
+            const stepMs2 = turboActive2 ? stepMs / TURBO_SPEED_MULT : stepMs;
+            acc1 += delta;
+            acc2 += delta;
+            while (running && (acc1 >= stepMs1 || acc2 >= stepMs2)) {
+              const can1 = acc1 >= stepMs1;
+              const can2 = acc2 >= stepMs2;
+              if (can1 && can2) {
+                stepDualBoth();
+                acc1 -= stepMs1;
+                acc2 -= stepMs2;
+              } else if (can1) {
+                stepDualPlayer1Only();
+                acc1 -= stepMs1;
+              } else {
+                stepDualPlayer2Only();
+                acc2 -= stepMs2;
+              }
+            }
+          } else {
+            const effectiveStepMs = turboActive1 ? stepMs / TURBO_SPEED_MULT : stepMs;
+            acc += delta;
+            while (running && acc >= effectiveStepMs) {
+              stepSingle();
+              acc -= effectiveStepMs;
+            }
+          }
+        }
+      }
+
+      updateHUD();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", " "].includes(key)) {
+        e.preventDefault();
+      }
+      if (isDualMode) {
+        // 左蛇: WASD，右蛇: 方向键
+        if (key === "w") setDirection(0, -1, 1);
+        if (key === "s") setDirection(0, 1, 1);
+        if (key === "a") setDirection(-1, 0, 1);
+        if (key === "d") setDirection(1, 0, 1);
+        if (key === "arrowup") setDirection(0, -1, 2);
+        if (key === "arrowdown") setDirection(0, 1, 2);
+        if (key === "arrowleft") setDirection(-1, 0, 2);
+        if (key === "arrowright") setDirection(1, 0, 2);
+      } else {
+        if (key === "arrowup" || key === "w") setDirection(0, -1);
+        if (key === "arrowdown" || key === "s") setDirection(0, 1);
+        if (key === "arrowleft" || key === "a") setDirection(-1, 0);
+        if (key === "arrowright" || key === "d") setDirection(1, 0);
+      }
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
+        if (isDualMode) {
+          if (["w", "a", "s", "d"].includes(key)) {
+            heldDirKeys1.add(key);
+            if (!e.repeat) handleDirectionKeyTap(key, 1);
+          } else {
+            heldDirKeys2.add(key);
+            if (!e.repeat) handleDirectionKeyTap(key, 2);
+          }
+        } else {
+          heldDirKeys1.add(key);
+          if (!e.repeat) {
+            handleDirectionKeyTap(key, 1);
+          }
+        }
+      }
+      if (key === " ") {
+        handleSpaceAction();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const key = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
+        if (["w", "a", "s", "d"].includes(key)) {
+          heldDirKeys1.delete(key);
+          if (key === turboKey1) turboKey1 = "";
+        } else {
+          heldDirKeys2.delete(key);
+          if (key === turboKey2) turboKey2 = "";
+        }
+        if (!isDualMode && ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+          heldDirKeys1.delete(key);
+          if (key === turboKey1) turboKey1 = "";
+        }
+      }
+    });
+
+    startBtn.addEventListener("click", () => {
+      initGame();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      if (running) paused = !paused;
+    });
+
+    modeSelect.addEventListener("change", () => {
+      currentMode = modeSelect.value;
+      localStorage.setItem("snake_mode", currentMode);
+      stepMs = 1000 / MODE_SPEED[currentMode];
+      updateHUD();
+    });
+
+    wallToggle.addEventListener("change", () => {
+      allowWallWrap = wallToggle.checked;
+      localStorage.setItem("snake_wall_wrap", allowWallWrap ? "1" : "0");
+    });
+
+    bodyToggle.addEventListener("change", () => {
+      allowBodyPass = bodyToggle.checked;
+      localStorage.setItem("snake_body_pass", allowBodyPass ? "1" : "0");
+    });
+
+    modeTypeBtn.addEventListener("click", () => {
+      isDualMode = !isDualMode;
+      localStorage.setItem("snake_mode_type", isDualMode ? "dual" : "single");
+      modeTypeBtn.textContent = isDualMode ? "模式：双人" : "模式：单人";
+      updateHUD();
+    });
+
+    sizeSelect.addEventListener("change", () => {
+      currentSize = sizeSelect.value;
+      localStorage.setItem("snake_size", currentSize);
+      syncBoardSize();
+      draw();
+    });
+
+    timeSelect.addEventListener("change", () => {
+      duelSeconds = Number(timeSelect.value);
+      localStorage.setItem("snake_duel_seconds", String(duelSeconds));
+      remainMs = duelSeconds * 1000;
+      updateHUD();
+    });
+
+    themeSelect.addEventListener("change", () => {
+      applyTheme(themeSelect.value);
+    });
+
+    // 初始静态画面
+    isDualMode = localStorage.getItem("snake_mode_type") === "dual";
+    modeTypeBtn.textContent = isDualMode ? "模式：双人" : "模式：单人";
+    sizeSelect.value = currentSize;
+    timeSelect.value = String(duelSeconds);
+    snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+    snake2 = [{ x: 6, y: 10 }, { x: 7, y: 10 }, { x: 8, y: 10 }];
+    food = { x: 14, y: 10 };
+    score = snake.length;
+    score2 = snake2.length;
+    modeSelect.value = currentMode;
+    allowWallWrap = localStorage.getItem("snake_wall_wrap") === "1";
+    allowBodyPass = localStorage.getItem("snake_body_pass") === "1";
+    wallToggle.checked = allowWallWrap;
+    bodyToggle.checked = allowBodyPass;
+    stepMs = 1000 / MODE_SPEED[currentMode];
+    syncBoardSize();
+    resizeNetCanvas();
+    drawNetFx();
+    applyTheme(localStorage.getItem("snake_theme") || "neon");
+    updateHUD();
+    drawOverlay("点击开始游戏");
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
